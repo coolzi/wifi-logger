@@ -2,13 +2,22 @@
 
 [Русская версия](README.ru.md)
 
-Wi-Fi Logger records the current Wi-Fi connection on a Mac. It charts signal strength, noise and SNR over time, and marks observed disconnections, reconnections, channel changes and access point changes. Select a point on a chart to inspect the measurements at that time.
+Diagnose intermittent Wi-Fi on a Mac. Wi-Fi Logger records signal strength (RSSI), noise, access-point changes, and round-trip time (RTT) to your Wi-Fi gateway on one timeline.
 
+**[Download 1.0.17 Preview (DMG)](https://github.com/coolzi/wifi-logger/releases/download/v1.0.17/WiFi-Logger-1.0.17-macOS-arm64.dmg)** · Apple Silicon · macOS 14+ · [Release notes](https://github.com/coolzi/wifi-logger/releases/tag/v1.0.17)
+
+Open the DMG and drag Wi-Fi Logger to Applications. Open the app and click **Start Recording**. The preview uses ad hoc signing without Apple notarization. Gatekeeper may block it from opening.
+
+![Wi-Fi Logger showing a drop in signal strength, an access-point change, and a spike in gateway RTT](docs/images/wifi-logger-demo.png)
+
+If a call freezes, select that moment to see whether your Mac changed access points or gateway RTT spiked. The screenshot uses synthetic measurements.
+
+- The chart marks disconnections, reconnections, and changes of channel or access point.
 - The **Wi-Fi Measurements** tab samples the connection approximately every 250 ms.
 - The **Modulation Snapshots** tab shows available MCS, modulation, coding rate, PHY transmit rate and spatial stream measurements. macOS supplies these snapshots separately.
 - **Save CSV** exports all radio measurements or all modulation snapshots as separate files. **File → Import Access Point Names…** adds readable names for BSSIDs from a CSV.
 
-## Build and run
+## Build from source
 
 You need macOS 14 or later and Swift 6. Xcode is the standard toolchain for Apple platforms. The project uses Apple SDK frameworks and has no external Swift package dependencies. [Swift setup on macOS](https://www.swift.org/install/macos/)
 
