@@ -1,23 +1,26 @@
-/* IPv4 gateway probe */
+/* Chart controls and IPv4 gateway probe */
 "Графики" = "Gráficos";
+"Правая ось" = "Eje derecho";
+"Выкл." = "Desact.";
 "RTT до шлюза" = "RTT a la puerta de enlace";
 "Шлюз IPv4" = "Puerta de enlace IPv4";
 "Нет замеров шлюза за этот период" = "No hay mediciones de la puerta de enlace en este intervalo";
 "Шлюз не ответил" = "La puerta de enlace no respondió";
+"Время пробы · %@" = "Hora de la medición · %@";
 "RTT, мс" = "RTT, ms";
-"RTT %@ мс" = "RTT %@ ms";
+"%@ мс" = "%@ ms";
 "Замер недоступен" = "Medición no disponible";
 
-/* Wi-Fi speed test */
-"Проверить скорость Wi-Fi" = "Comprobar velocidad Wi-Fi";
-"Тест нагружает интернет-канал." = "Esta prueba genera tráfico en tu conexión a internet.";
-"Идёт проверка скорости Wi-Fi…" = "Comprobando la velocidad Wi-Fi…";
+/* Internet speed test */
+"Проверить скорость интернета" = "Comprobar velocidad de internet";
+"Тест нагружает интернет-канал." = "Esta prueba puede ralentizar temporalmente tu conexión a internet.";
+"Идёт проверка скорости интернета…" = "Comprobando la velocidad de internet…";
 "Скачивание %@ Мбит/с · Отдача %@ Мбит/с · %@ RPM" = "Descarga %@ Mbps · Subida %@ Mbps · %@ RPM";
 "Включите Wi-Fi и повторите проверку." = "Activa el Wi-Fi e inténtalo de nuevo.";
 "Проверка скорости заняла слишком много времени. Повторите попытку." = "La prueba de velocidad tardó demasiado. Inténtalo de nuevo.";
-"Не удалось измерить скорость Wi-Fi. Проверьте подключение и повторите попытку." = "No se pudo medir la velocidad Wi-Fi. Comprueba la conexión e inténtalo de nuevo.";
-"Начало проверки скорости Wi-Fi" = "Inicio de la prueba de velocidad Wi-Fi";
-"Конец проверки скорости Wi-Fi" = "Fin de la prueba de velocidad Wi-Fi";
+"Не удалось измерить скорость интернета. Проверьте подключение и повторите попытку." = "No se pudo medir la velocidad de internet. Comprueba la conexión e inténtalo de nuevo.";
+"Начало проверки скорости интернета" = "Inicio de la prueba de velocidad de internet";
+"Конец проверки скорости интернета" = "Fin de la prueba de velocidad de internet";
 
 /* Menus, recording controls, and dialogs */
 "Справка Wi-Fi Logger" = "Ayuda de Wi-Fi Logger";

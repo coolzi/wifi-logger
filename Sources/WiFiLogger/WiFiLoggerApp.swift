@@ -88,6 +88,8 @@ private struct WiFiLoggerFileButtons: View {
 }
 
 struct WiFiLoggerWindow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var focusedTab: WiFiLoggerTab?
     @StateObject private var recording: WiFiRecording
     @StateObject private var location = WiFiLocationAccess()
     @StateObject private var windowReference = WiFiViewReference()
@@ -95,6 +97,7 @@ struct WiFiLoggerWindow: View {
 
     private var session: WiFiSession { recording.session }
     private var tab: WiFiLoggerTab { recording.tab }
+    private var palette: WiFiDashboardStyle { WiFiDashboardStyle(colorScheme: colorScheme) }
     private var hasSessionData: Bool {
         !session.samples.isEmpty || !session.networkQualityMarkers.isEmpty || !session.gatewayProbes.isEmpty
             || !recording.modulationSnapshots.isEmpty
@@ -111,28 +114,22 @@ struct WiFiLoggerWindow: View {
             canSaveModulation: hasData(for: .modulation), canImportAccessPoints: accessPoints.canImport,
             restart: confirmRestart, save: saveCSV, importAccessPoints: chooseAccessPointCSV
         )
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                connectionHeader
-                timelineNavigation
+        VStack(alignment: .leading, spacing: 12) {
+            connectionHeader
+            timelineNavigation
+            tabBar
+            ScrollView {
+                tabContent
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 18)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 1160)
-            .frame(maxWidth: .infinity)
-            .background(.background)
-            Divider()
-            TabView(selection: $recording.tab) {
-                tabPage(.recording)
-                    .tabItem { Text("Замеры Wi-Fi") }
-                    .tag(WiFiLoggerTab.recording)
-                tabPage(.modulation)
-                    .tabItem { Text("Снимки модуляции") }
-                    .tag(WiFiLoggerTab.modulation)
-            }
-            .padding(12)
+            .id(tab)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(.horizontal, 22)
+        .padding(.top, 14)
+        .frame(maxWidth: 1160)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background { palette.canvas }
         .background(WiFiViewAnchor(reference: windowReference).allowsHitTesting(false))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -161,15 +158,54 @@ struct WiFiLoggerWindow: View {
         }
     }
 
-    private func tabPage(_ page: WiFiLoggerTab) -> some View {
-        ScrollView {
-            if tab == page {
-                tabContent
-                    .padding(12)
-                    .frame(maxWidth: 1160, alignment: .leading)
-                    .frame(maxWidth: .infinity)
-            }
+    private var tabBar: some View {
+        HStack(spacing: 18) {
+            tabButton(.recording, title: "Замеры Wi-Fi")
+            tabButton(.modulation, title: "Снимки модуляции")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .bottom) {
+            Rectangle().fill(palette.border).frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+    }
+
+    private func tabButton(_ page: WiFiLoggerTab, title: LocalizedStringKey) -> some View {
+        let isSelected = tab == page
+        return Button {
+            selectTab(page)
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? palette.ink : palette.secondary)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if isSelected {
+                        Rectangle().fill(palette.accent).frame(height: 2)
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .focusable(interactions: .edit)
+        .focused($focusedTab, equals: page)
+        .onKeyPress(keys: [.leftArrow, .rightArrow], phases: .down) { _ in
+            selectTab(page == .recording ? .modulation : .recording)
+            return .handled
+        }
+        .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+            selectTab(page)
+            return .handled
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func selectTab(_ page: WiFiLoggerTab) {
+        if page != tab { recording.tab = page }
+        focusedTab = page
     }
 
     @ViewBuilder private var tabContent: some View {
@@ -195,8 +231,11 @@ struct WiFiLoggerWindow: View {
     }
 
     private var timelineNavigation: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            HStack(spacing: 5) {
+                Text("Диапазон")
+                    .foregroundStyle(palette.secondary)
+                    .accessibilityHidden(true)
                 Picker("Диапазон", selection: Binding(
                     get: { recording.chartSpan }, set: { recording.changeChartSpan($0) }
                 )) {
@@ -205,21 +244,29 @@ struct WiFiLoggerWindow: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .fixedSize()
-                Spacer(minLength: 0)
-                Button("К последним данным", action: recording.returnToLatest)
-                    .disabled(!recording.isShowingHistory)
-                    .fixedSize()
+                .labelsHidden()
+                .font(.subheadline.weight(.semibold))
             }
+            .fixedSize()
+            Spacer(minLength: 0)
+            Button("К последним данным", action: recording.returnToLatest)
+                .buttonStyle(.borderless)
+                .disabled(!recording.isShowingHistory)
+                .fixedSize()
             if let time = recording.inspectedAt {
-                Text("Выбранный момент · \(WiFiInspectionTime.timestamp(time))")
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                let timestamp = Text(WiFiInspectionTime.timestamp(time))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(palette.ink)
+                Text("Выбранный момент · \(timestamp)")
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if recording.isShowingHistory {
                 Text("История")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
             }
         }
+        .font(.subheadline)
+        .foregroundStyle(palette.secondary)
     }
 
     private var sheetOwner: NSWindow? {
@@ -381,47 +428,43 @@ struct WiFiLoggerWindow: View {
     private var connectionHeader: some View {
         let current = tab == .recording ? recording.displayedSample : recording.latestSample
         let state = current?.state
-        return HStack(spacing: 10) {
-            Image(systemName: state == .disconnected || state == .poweredOff ? "wifi.slash" : "wifi")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 9))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(current?.connectedMeasurements.ssid ?? "Wi-Fi")
-                    .font(.title2.weight(.semibold))
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(palette.ink)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let state {
                     Text(tab == .modulation && recording.isShowingHistory
                          ? String(localized: "Последний замер Wi-Fi · \(state.displayName)") : state.displayName)
                         .font(.caption)
-                        .foregroundStyle(state == .connected ? WiFiQuality.good.color
-                                         : state == .disconnected ? WiFiQuality.poor.color : Color.secondary)
-                        .fixedSize()
+                        .foregroundStyle(palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 10)
             if !session.samples.isEmpty {
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(recording.isRecording ? WiFiQuality.poor.color : Color.secondary)
-                        .frame(width: 6, height: 6)
-                        .accessibilityHidden(true)
+                    if recording.isRecording {
+                        Circle()
+                            .fill(WiFiQuality.poor.color)
+                            .frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                    }
                     Text(recording.isRecording ? String(localized: "Идёт запись") : String(localized: "Запись на паузе"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
                 .fixedSize()
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(.quaternary.opacity(0.55), in: .capsule)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(palette.tile, in: .capsule)
             }
             Button(action: recording.toggle) {
                 Label(recordButtonTitle, systemImage: recording.isRecording ? "pause.fill" : "record.circle")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .keyboardShortcut("r", modifiers: .command)
         }
     }

@@ -132,6 +132,8 @@ struct WiFiTimelineObservation {
 }
 
 struct WiFiTimelineChart: View, Equatable {
+    @Environment(\.colorScheme) private var colorScheme
+
     struct Content: Equatable {
         let sessionID: UUID
         let window: WiFiChartWindow
@@ -175,6 +177,7 @@ struct WiFiTimelineChart: View, Equatable {
 
     let recording: WiFiRecording
     let content: Content
+    private var palette: WiFiDashboardStyle { WiFiDashboardStyle(colorScheme: colorScheme) }
 
     static let height: CGFloat = 248
     static let clock = Date.FormatStyle(date: .omitted, time: .standard, locale: WiFiInspectionTime.locale)
@@ -277,7 +280,7 @@ struct WiFiTimelineChart: View, Equatable {
                             .offset(x: isStart ? -8 : 8)
                             .accessibilityHidden(true)
                     }
-                    .accessibilityLabel(isStart ? Text("Начало проверки скорости Wi-Fi") : Text("Конец проверки скорости Wi-Fi"))
+                    .accessibilityLabel(isStart ? Text("Начало проверки скорости интернета") : Text("Конец проверки скорости интернета"))
                     .accessibilityValue(marker.date.formatted(Self.clock))
             }
             radioMarks(leftPoints, scale: leftScale,
@@ -290,11 +293,11 @@ struct WiFiTimelineChart: View, Equatable {
                     let y = rightScale.position(of: point.milliseconds)
                     LineMark(x: .value(timeTitle, time), y: .value(positionTitle, y),
                              series: .value(seriesTitle, -point.segment))
-                        .foregroundStyle(WiFiTrend.gatewayRTT.color)
+                        .foregroundStyle(palette.series(.gatewayRTT))
                         .lineStyle(WiFiTrend.gatewayRTT.stroke)
                     if point.startsSegment || time == content.selectedTime {
                         PointMark(x: .value(timeTitle, time), y: .value(positionTitle, y))
-                            .foregroundStyle(WiFiTrend.gatewayRTT.color)
+                            .foregroundStyle(palette.series(.gatewayRTT))
                             .symbolSize(time == content.selectedTime ? 36 : 13)
                             .accessibilityHidden(true)
                     }
@@ -312,7 +315,7 @@ struct WiFiTimelineChart: View, Equatable {
             ForEach(categories) { change in
                 let time = coordinates[change.point.sampleIndex - range.lowerBound].time
                 PointMark(x: .value(timeTitle, time), y: .value(positionTitle, change.row))
-                    .foregroundStyle(change.point.trend.color)
+                    .foregroundStyle(palette.series(change.point.trend))
                     .symbol(.square)
                     .symbolSize(time == content.selectedTime ? 34 : 19)
                     .accessibilityLabel(change.point.trend.label + ", " + change.point.time.formatted(Self.clock))
@@ -320,22 +323,29 @@ struct WiFiTimelineChart: View, Equatable {
             }
             if let time = content.selectedTime, times.contains(time) {
                 RuleMark(x: .value(String(localized: "Выбранный замер"), time))
-                    .foregroundStyle(.primary.opacity(0.72))
+                    .foregroundStyle(palette.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
                     .accessibilityHidden(true)
             }
         }
         .chartXScale(domain: times, range: .plotDimension(padding: 0))
         .chartYScale(domain: yMin ... 1)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { mark in
-                AxisGridLine()
+            AxisMarks(values: .automatic(desiredCount: 5)) { mark in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.border)
                 if let time = mark.as(Double.self) {
                     if let index = clockAnchors.nearestIndex(to: time, time: \.time) {
                         let sample = clockAnchors[index]
-                        AxisValueLabel { Text(sample.date.addingTimeInterval(time - sample.time), format: Self.clock) }
+                        AxisValueLabel {
+                            Text(sample.date.addingTimeInterval(time - sample.time), format: Self.clock)
+                                .foregroundStyle(palette.secondary)
+                        }
                     } else if let marker = firstMarker {
                         let offset = time - (marker.uptime - content.chartOrigin)
-                        AxisValueLabel { Text(marker.date.addingTimeInterval(offset), format: Self.clock) }
+                        AxisValueLabel {
+                            Text(marker.date.addingTimeInterval(offset), format: Self.clock)
+                                .foregroundStyle(palette.secondary)
+                        }
                     }
                 }
             }
@@ -343,24 +353,26 @@ struct WiFiTimelineChart: View, Equatable {
         .chartYAxis {
             if !leftTrends.isEmpty || rightScale != nil {
                 AxisMarks(position: .leading, values: WiFiChartScale.gridPositions) { mark in
-                    AxisGridLine()
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.border)
                     if !leftTrends.isEmpty, let position = mark.as(Double.self) {
-                        AxisValueLabel { axisNumber(leftScale.value(at: position), color: .secondary) }
+                        AxisValueLabel { axisNumber(leftScale.value(at: position)) }
                     }
                 }
             }
-            if let rightScale, let rightTrend {
+            if let rightScale {
                 AxisMarks(position: .trailing, values: WiFiChartScale.gridPositions) { mark in
                     if let position = mark.as(Double.self) {
-                        AxisValueLabel { axisNumber(rightScale.value(at: position), color: rightTrend.color) }
+                        AxisValueLabel { axisNumber(rightScale.value(at: position)) }
                     }
                 }
             }
             if !categoryRows.isEmpty {
                 AxisMarks(position: .leading, values: categoryRows) { mark in
-                    AxisGridLine()
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(palette.border)
                     if let value = mark.as(Double.self), let index = categoryRows.firstIndex(of: value) {
-                        AxisValueLabel { Text(categoryTrends[index].label).font(.caption2) }
+                        AxisValueLabel {
+                            Text(categoryTrends[index].label).font(.caption2).foregroundStyle(palette.secondary)
+                        }
                     }
                 }
             }
@@ -426,11 +438,11 @@ struct WiFiTimelineChart: View, Equatable {
                 }
                 if let rightLane, let rightTrend {
                     Text(rightLane == .snr ? String(localized: "SNR, дБ") : rightLane.axisTitle)
-                        .foregroundStyle(rightTrend.color)
+                        .foregroundStyle(palette.series(rightTrend))
                 }
             }
             .font(.caption.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(palette.secondary)
             .frame(minHeight: 16)
             // Replace the generated chart labels, which use coordinates from a 0...1 scale.
             VStack {
@@ -438,7 +450,7 @@ struct WiFiTimelineChart: View, Equatable {
                     VStack {
                         ForEach(content.networkQualityMarkers) { marker in
                             let isStart = marker.kind == .started
-                            Text(isStart ? "Начало проверки скорости Wi-Fi" : "Конец проверки скорости Wi-Fi")
+                            Text(isStart ? "Начало проверки скорости интернета" : "Конец проверки скорости интернета")
                                 .accessibilityValue(WiFiInspectionTime.timestamp(marker.date))
                         }
                         ForEach(timeouts) { probe in
@@ -469,11 +481,11 @@ struct WiFiTimelineChart: View, Equatable {
                 let time = coordinates[point.sampleIndex - windowStart].time
                 let y = scale.position(of: value)
                 LineMark(x: .value(timeTitle, time), y: .value(positionTitle, y), series: .value(seriesTitle, point.seriesID))
-                    .foregroundStyle(point.trend.color)
+                    .foregroundStyle(palette.series(point.trend))
                     .lineStyle(point.trend.stroke)
                 if point.sampleIndex == point.segment || time == content.selectedTime {
                     PointMark(x: .value(timeTitle, time), y: .value(positionTitle, y))
-                        .foregroundStyle(point.trend.color)
+                        .foregroundStyle(palette.series(point.trend))
                         .symbolSize(time == content.selectedTime ? 36 : 13)
                         .accessibilityHidden(true)
                 }
@@ -499,10 +511,10 @@ struct WiFiTimelineChart: View, Equatable {
         }
     }
 
-    private func axisNumber(_ value: Double, color: Color) -> some View {
+    private func axisNumber(_ value: Double) -> some View {
         Text(value.formatted(.number.precision(.fractionLength(0...2))))
             .font(.caption.monospacedDigit())
-            .foregroundStyle(color)
+            .foregroundStyle(palette.secondary)
     }
 
     private func select(_ observation: WiFiTimelineObservation) {
@@ -697,6 +709,7 @@ extension WiFiTrend {
         case .gatewayRTT: .purple
         }
     }
+
     var qualityMetric: WiFiQualityMetric? {
         switch self {
         case .signal: .rssi

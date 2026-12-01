@@ -72,17 +72,50 @@ for table in ["Localizable", "Help", "InfoPlist"] {
     }
 }
 
+let colorLegendHelp = "RSSI — уровень сигнала. Значение −55 дБм означает более сильный сигнал, чем −70 дБм. "
+    + "Чем выше SNR, тем лучше сигнал различим на фоне шума. Пороги качества доступны под графиком в разделе **«Как читать цвета»**."
+for language in supported where language != "ru" {
+    let ui = try catalog("Localizable", language: language)
+    let help = try catalog("Help", language: language)
+    guard let legend = ui["Как читать цвета"], let instructions = help[colorLegendHelp] else {
+        fatalError("Missing color legend in \(language).")
+    }
+    require(instructions.contains("**\(legend)**"), "Color legend label differs between Help and the UI in \(language).")
+}
+
+for language in ["ar", "ur"] {
+    let ui = try catalog("Localizable", language: language)
+    let result = ui["Скачивание %@ Мбит/с · Отдача %@ Мбит/с · %@ RPM"] ?? ""
+    require(result.components(separatedBy: "\u{2066}%@ Mbps\u{2069}").count == 3,
+            "Keep each throughput value with its unit in \(language).")
+    require(result.contains("\u{2066}%@ RPM\u{2069}"), "Keep responsiveness with its unit in \(language).")
+}
+let urduLegend = try catalog("Help", language: "ur")[colorLegendHelp] ?? ""
+require(urduLegend.hasPrefix("\u{200F}"), "Keep the Urdu paragraph right-to-left when it starts with RSSI.")
+for example in ["−55 dBm", "−70 dBm"] {
+    require(urduLegend.contains("\u{2066}\(example)\u{2069}"),
+            "Keep the minus sign and unit with \(example) in Urdu help.")
+}
+
 let englishUI = try catalog("Localizable", language: "en")
 for (key, value) in [
     ("Начать запись", "Start Recording"),
     ("Сбросить и начать", "Reset and Start"),
     ("Замеры Wi-Fi", "Wi-Fi Measurements"),
     ("Графики", "Charts"),
+    ("Правая ось", "Right Axis"),
+    ("Выкл.", "Off"),
     ("RTT до шлюза", "Gateway RTT"),
     ("Шлюз не ответил", "Gateway did not reply"),
-    ("Проверить скорость Wi-Fi", "Check Wi-Fi Speed"),
-    ("Начало проверки скорости Wi-Fi", "Wi-Fi speed test started"),
-    ("Конец проверки скорости Wi-Fi", "Wi-Fi speed test ended"),
+    ("Время пробы · %@", "Probe Time · %@"),
+    ("%@ мс", "%@ ms"),
+    ("Проверить скорость интернета", "Check Internet Speed"),
+    ("Тест нагружает интернет-канал.", "This test can temporarily slow down your internet connection."),
+    ("Идёт проверка скорости интернета…", "Testing internet speed…"),
+    ("Не удалось измерить скорость интернета. Проверьте подключение и повторите попытку.",
+     "Couldn’t measure internet speed. Check your connection and try again."),
+    ("Начало проверки скорости интернета", "Internet speed test started"),
+    ("Конец проверки скорости интернета", "Internet speed test ended"),
     ("дБм", "dBm"),
 ] {
     require(englishUI[key] == value,
@@ -91,6 +124,10 @@ for (key, value) in [
 
 let help = try catalog("Help", language: "en")
 require(help["Записать замеры"] == "Record Wi-Fi Measurements", "Missing English help article title.")
+let chartControlsHelp = "В разделе **«Графики»** включите нужные показатели. RSSI и шум читаются по левой шкале. "
+    + "В группе **«Правая ось»** выберите RTT, SNR, PHY или «Выкл.». Курсор и диапазон времени общие."
+require(help[chartControlsHelp]?.contains("Under **Right Axis**, choose RTT, SNR, PHY, or Off.") == true,
+        "Missing English right-axis selection instructions in help.")
 
 let permissions = try catalog("InfoPlist", language: "en")
 for permission in ["NSLocationUsageDescription", "NSLocationWhenInUseUsageDescription"] {

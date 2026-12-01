@@ -14,6 +14,28 @@ import Testing
     #expect(recording.chartLanes == [.snr])
 }
 
+@Test @MainActor func rightAxisOffKeepsAtLeastOneVisibleChart() {
+    let recording = WiFiRecording()
+    #expect(recording.chartRightAxisTrend == .gatewayRTT)
+    #expect(recording.canHideChartRightAxis)
+
+    recording.setChartTrend(.signal, visible: false)
+    recording.setChartTrend(.noise, visible: false)
+    #expect(!recording.canHideChartRightAxis)
+    recording.setChartRightAxisTrend(nil)
+    #expect(recording.chartTrends == [.gatewayRTT])
+
+    recording.setChartRightAxisTrend(.transmitRate)
+    #expect(recording.chartTrends == [.transmitRate])
+    recording.setChartTrend(.channel, visible: true)
+    #expect(recording.canHideChartRightAxis)
+    recording.setChartRightAxisTrend(nil)
+    #expect(recording.chartRightAxisTrend == nil)
+    #expect(recording.chartTrends == [.channel])
+    recording.setChartTrend(.channel, visible: false)
+    #expect(recording.chartTrends == [.channel])
+}
+
 @Test func sharedGridProjectsEachAxisIndependently() {
     let left = WiFiChartScale(bounds: -100 ... -40)
     let right = WiFiChartScale(bounds: 0 ... 100)
@@ -97,11 +119,16 @@ import Testing
     recording.changeChartSpan(.thirtySeconds)
     let period = recording.timelineUptimes
     #expect(period == 100...100.5)
-    recording.setChartTrend(.gatewayRTT, visible: false)
-    recording.setChartTrend(.snr, visible: true)
-    #expect(recording.inspectedUptime == probe.uptime)
-    #expect(recording.chartSpan == .thirtySeconds)
-    #expect(recording.timelineUptimes == period)
+    let axisChoices: [WiFiTrend?] = [.snr, .transmitRate, nil, .gatewayRTT]
+    for choice in axisChoices {
+        recording.setChartRightAxisTrend(choice)
+        #expect(recording.chartRightAxisTrend == choice)
+        #expect(recording.chartTrends.intersection(WiFiTrend.rightAxisTrends) == Set([choice].compactMap { $0 }))
+        #expect(recording.chartTrends.isSuperset(of: [.signal, .noise]))
+        #expect(recording.inspectedUptime == probe.uptime)
+        #expect(recording.chartSpan == .thirtySeconds)
+        #expect(recording.timelineUptimes == period)
+    }
 }
 
 @Test @MainActor func unifiedChartDoesNotMatchARadioSampleToAProbeBeforeResume() {

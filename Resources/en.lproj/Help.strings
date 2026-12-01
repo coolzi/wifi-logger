@@ -22,7 +22,7 @@
 
 /* Signal and outages */
 "Понять сигнал и обрывы" = "Understand Signal and Outages";
-"В разделе **«Графики»** включите нужные показатели. RSSI и шум читаются по левой шкале. Справа можно показать RTT, SNR или PHY-скорость. Курсор и диапазон времени общие." = "Under **Charts**, turn on the metrics you want to see. Read RSSI and noise on the left scale. The right scale shows RTT, SNR, or PHY rate. The chart shares one cursor and time range.";
+"В разделе **«Графики»** включите нужные показатели. RSSI и шум читаются по левой шкале. В группе **«Правая ось»** выберите RTT, SNR, PHY или «Выкл.». Курсор и диапазон времени общие." = "Under **Charts**, turn on the metrics you want to see. Read RSSI and noise on the left scale. Under **Right Axis**, choose RTT, SNR, PHY, or Off. The chart shares one cursor and time range.";
 "RSSI — уровень сигнала. Значение −55 дБм означает более сильный сигнал, чем −70 дБм. Чем выше SNR, тем лучше сигнал различим на фоне шума. Пороги качества доступны под графиком в разделе **«Как читать цвета»**." = "RSSI measures received signal strength. A reading of −55 dBm indicates a stronger signal than −70 dBm. A higher SNR means the signal stands out more clearly from the noise. Find the quality thresholds in **Understanding the Colors** below the chart.";
 "В **«Событиях»** видны обрывы и восстановления связи, изменения номера, диапазона или ширины канала. Приложение отмечает смену точки доступа, когда у соседних замеров подключения совпадает SSID и меняется BSSID." = "**Events** lists connection losses and recoveries, along with changes to the channel number, band, or width. The app records an access point change when consecutive connected measurements have the same SSID and different BSSIDs.";
 

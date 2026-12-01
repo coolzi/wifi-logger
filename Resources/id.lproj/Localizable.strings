@@ -1,23 +1,26 @@
-/* IPv4 gateway probe */
+/* Chart controls and IPv4 gateway probe */
 "Графики" = "Grafik";
+"Правая ось" = "Sumbu Kanan";
+"Выкл." = "Nonaktif";
 "RTT до шлюза" = "RTT ke gateway";
 "Шлюз IPv4" = "Gateway IPv4";
 "Нет замеров шлюза за этот период" = "Tidak ada pengukuran gateway dalam rentang ini";
 "Шлюз не ответил" = "Gateway tidak merespons";
+"Время пробы · %@" = "Waktu Pengukuran · %@";
 "RTT, мс" = "RTT, ms";
-"RTT %@ мс" = "RTT %@ ms";
+"%@ мс" = "%@ ms";
 "Замер недоступен" = "Pengukuran tidak tersedia";
 
-/* Wi-Fi speed test */
-"Проверить скорость Wi-Fi" = "Uji Kecepatan Wi-Fi";
-"Тест нагружает интернет-канал." = "Pengujian ini menghasilkan lalu lintas pada koneksi internet.";
-"Идёт проверка скорости Wi-Fi…" = "Menguji kecepatan Wi-Fi…";
+/* Internet speed test */
+"Проверить скорость интернета" = "Uji Kecepatan Internet";
+"Тест нагружает интернет-канал." = "Uji ini dapat memperlambat koneksi internet untuk sementara.";
+"Идёт проверка скорости интернета…" = "Menguji kecepatan internet…";
 "Скачивание %@ Мбит/с · Отдача %@ Мбит/с · %@ RPM" = "Unduh %@ Mbps · Unggah %@ Mbps · %@ RPM";
 "Включите Wi-Fi и повторите проверку." = "Aktifkan Wi-Fi dan coba lagi.";
 "Проверка скорости заняла слишком много времени. Повторите попытку." = "Uji kecepatan melebihi batas waktu. Coba lagi.";
-"Не удалось измерить скорость Wi-Fi. Проверьте подключение и повторите попытку." = "Kecepatan Wi-Fi tidak dapat diukur. Periksa koneksi dan coba lagi.";
-"Начало проверки скорости Wi-Fi" = "Uji kecepatan Wi-Fi dimulai";
-"Конец проверки скорости Wi-Fi" = "Uji kecepatan Wi-Fi berakhir";
+"Не удалось измерить скорость интернета. Проверьте подключение и повторите попытку." = "Kecepatan internet tidak dapat diukur. Periksa koneksi dan coba lagi.";
+"Начало проверки скорости интернета" = "Uji kecepatan internet dimulai";
+"Конец проверки скорости интернета" = "Uji kecepatan internet berakhir";
 
 /* Menus, recording controls, and dialogs */
 "Справка Wi-Fi Logger" = "Bantuan Wi-Fi Logger";

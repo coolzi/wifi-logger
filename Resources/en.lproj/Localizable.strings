@@ -1,23 +1,26 @@
-/* IPv4 gateway probe */
+/* Chart controls and IPv4 gateway probe */
 "Графики" = "Charts";
+"Правая ось" = "Right Axis";
+"Выкл." = "Off";
 "RTT до шлюза" = "Gateway RTT";
 "Шлюз IPv4" = "IPv4 Gateway";
 "Нет замеров шлюза за этот период" = "No gateway probes in this time range";
 "Шлюз не ответил" = "Gateway did not reply";
+"Время пробы · %@" = "Probe Time · %@";
 "RTT, мс" = "RTT, ms";
-"RTT %@ мс" = "RTT %@ ms";
+"%@ мс" = "%@ ms";
 "Замер недоступен" = "Probe unavailable";
 
-/* Wi-Fi speed test */
-"Проверить скорость Wi-Fi" = "Check Wi-Fi Speed";
-"Тест нагружает интернет-канал." = "This test generates traffic on your internet connection.";
-"Идёт проверка скорости Wi-Fi…" = "Testing Wi-Fi speed…";
+/* Internet speed test */
+"Проверить скорость интернета" = "Check Internet Speed";
+"Тест нагружает интернет-канал." = "This test can temporarily slow down your internet connection.";
+"Идёт проверка скорости интернета…" = "Testing internet speed…";
 "Скачивание %@ Мбит/с · Отдача %@ Мбит/с · %@ RPM" = "Download %@ Mbps · Upload %@ Mbps · %@ RPM";
 "Включите Wi-Fi и повторите проверку." = "Turn on Wi-Fi and try again.";
 "Проверка скорости заняла слишком много времени. Повторите попытку." = "The speed test timed out. Try again.";
-"Не удалось измерить скорость Wi-Fi. Проверьте подключение и повторите попытку." = "Couldn’t measure Wi-Fi speed. Check your connection and try again.";
-"Начало проверки скорости Wi-Fi" = "Wi-Fi speed test started";
-"Конец проверки скорости Wi-Fi" = "Wi-Fi speed test ended";
+"Не удалось измерить скорость интернета. Проверьте подключение и повторите попытку." = "Couldn’t measure internet speed. Check your connection and try again.";
+"Начало проверки скорости интернета" = "Internet speed test started";
+"Конец проверки скорости интернета" = "Internet speed test ended";
 
 /* Menus, recording controls, and dialogs */
 "Справка Wi-Fi Logger" = "Wi-Fi Logger Help";

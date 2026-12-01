@@ -1,89 +1,124 @@
+import AppKit
 import CoreLocation
 import SwiftUI
 
 struct WiFiRecordingView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var recording: WiFiRecording
     let accessPointDirectory: WiFiAccessPointDirectory?
     let locationStatus: CLAuthorizationStatus
     let requestLocation: @MainActor () -> Void
 
     private var session: WiFiSession { recording.session }
+    private var palette: WiFiDashboardStyle { WiFiDashboardStyle(colorScheme: colorScheme) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                connectionFields
-                permissionHint
-                networkQualityControls
+            dashboardPanel(connectionPanel)
+            dashboardPanel(timeline)
+            dashboardPanel(stabilitySummary)
+            dashboardPanel(eventList)
+        }
+    }
+
+    private func dashboardPanel(_ content: some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 9)
+        return content
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.panel, in: shape)
+            .overlay { shape.strokeBorder(palette.border).allowsHitTesting(false) }
+    }
+
+    private var chartControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                chartToggles
+                rightAxisPicker
             }
-            .wifiPanel()
-            timeline.wifiPanel()
-            stabilitySummary.wifiPanel()
-            eventList.wifiPanel()
+            VStack(alignment: .leading, spacing: 8) {
+                chartToggles
+                rightAxisPicker
+            }
         }
     }
 
     private var chartToggles: some View {
-        let trends = WiFiChartLane.allCases.flatMap(\.trends)
-        return ViewThatFits(in: .horizontal) {
-            chartToggleRow(trends[...])
-            VStack(alignment: .leading, spacing: 6) {
-                chartToggleRow(trends.prefix(4))
-                chartToggleRow(trends.dropFirst(4))
-            }
-        }
-    }
-
-    private func chartToggleRow(_ trends: ArraySlice<WiFiTrend>) -> some View {
-        HStack(spacing: 8) {
+        let trends: [WiFiTrend] = [.signal, .noise, .channel, .phyMode]
+        return HStack(spacing: 6) {
             ForEach(trends, id: \.self) { trend in
                 let isOn = recording.chartTrends.contains(trend)
-                let title = chartToggleTitle(trend)
                 let label = trend.label
+                let title = trend == .signal ? "RSSI" : label
                 Toggle(isOn: Binding(get: { recording.chartTrends.contains(trend) }, set: {
                     recording.setChartTrend(trend, visible: $0)
                 })) {
-                    Label {
-                        Text(title)
-                    } icon: {
+                    HStack(spacing: 4) {
                         Image(systemName: "checkmark")
+                            .font(.caption2.weight(.semibold))
+                            .frame(width: 10)
                             .opacity(isOn ? 1 : 0)
                             .accessibilityHidden(true)
+                        Text(title)
                     }
-                    .frame(minWidth: 62)
                 }
-                .toggleStyle(.button)
-                .controlSize(.small)
+                .toggleStyle(WiFiChartToggleStyle(palette: palette))
                 .disabled(recording.chartTrends == [trend])
                 .accessibilityLabel(label)
                 .accessibilityInputLabels(title == label ? [label] : [title, label])
-                .frame(minWidth: 84)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    private func chartToggleTitle(_ trend: WiFiTrend) -> String {
-        switch trend {
-        case .signal: "RSSI"
-        case .transmitRate: "PHY"
-        case .gatewayRTT: "RTT"
-        default: trend.label
+    private var rightAxisPicker: some View {
+        HStack(spacing: 6) {
+            Text("Правая ось")
+                .font(.subheadline)
+                .foregroundStyle(palette.secondary)
+                .accessibilityHidden(true)
+            WiFiRightAxisPicker(selection: recording.chartRightAxisTrend, canTurnOff: recording.canHideChartRightAxis,
+                                palette: palette,
+                                onSelect: recording.setChartRightAxisTrend)
+                .frame(minHeight: 29)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var connectionPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    connectionFields
+                    networkQualityControls.fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    connectionFields
+                    networkQualityControls
+                }
+            }
+            accessPointDetail
+            permissionHint
+            networkQualityStatus
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var networkQualityControls: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             Button {
                 recording.requestNetworkQuality()
             } label: {
-                Label("Проверить скорость Wi-Fi", systemImage: "gauge.with.dots.needle.67percent")
+                Text("Проверить скорость интернета")
             }
+            .buttonStyle(WiFiDashboardButtonStyle(palette: palette))
             .disabled(recording.networkQualityState.runID != nil)
-            .help("Тест нагружает интернет-канал.")
-            networkQualityStatus
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
+            .accessibilityHint("Тест нагружает интернет-канал.")
+            Text("Тест нагружает интернет-канал.")
+                .font(.caption)
+                .foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -93,7 +128,7 @@ struct WiFiRecordingView: View {
         case .idle:
             EmptyView()
         case .running:
-            Text("Идёт проверка скорости Wi-Fi…")
+            Text("Идёт проверка скорости интернета…")
         case .measured(let result):
             let speedFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
             let download = result.downloadMbps.formatted(speedFormat)
@@ -106,36 +141,42 @@ struct WiFiRecordingView: View {
         case .failed(.timedOut):
             Text("Проверка скорости заняла слишком много времени. Повторите попытку.")
         case .failed(.failed):
-            Text("Не удалось измерить скорость Wi-Fi. Проверьте подключение и повторите попытку.")
+            Text("Не удалось измерить скорость интернета. Проверьте подключение и повторите попытку.")
         }
     }
 
     private var connectionFields: some View {
         let fields = recording.displayedSample?.connectedMeasurements
-        return HStack(alignment: .top, spacing: 16) {
+        return HStack(alignment: .top, spacing: 14) {
             parameter("Канал", fields?.channel?.displayLabel)
             parameter("Режим", fields?.wifiGenerationLabel)
             parameter("Скорость передачи", fields?.displayTransmitRate)
-            parameter("BSSID", fields?.bssid, detail: accessPointDirectory?.name(for: fields?.bssid))
         }
     }
 
-    private func parameter(_ title: LocalizedStringKey, _ value: String?, detail: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value ?? "—")
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(value == nil ? .secondary : .primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-            if let detail {
-                Text(detail)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+    private var accessPointDetail: some View {
+        let bssid = recording.displayedSample?.connectedMeasurements.bssid
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("BSSID").foregroundStyle(palette.secondary)
+            Text(bssid ?? "—").monospacedDigit().textSelection(.enabled)
+            if let name = accessPointDirectory?.name(for: bssid) {
+                Text(name).textSelection(.enabled)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.caption)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func parameter(_ title: LocalizedStringKey, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(palette.secondary)
+            Text(value ?? "—")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(value == nil ? palette.secondary : palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .frame(minWidth: 95, maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -162,6 +203,8 @@ struct WiFiRecordingView: View {
         let fields = displayedSample?.connectedMeasurements
         let selected = recording.chartTrends
         let readouts = recording.chartLanes.flatMap(\.trends).filter(selected.contains)
+        let readoutColumns = Array(repeating: GridItem(.flexible(minimum: 135), spacing: 8, alignment: .top),
+                                   count: min(3, readouts.count))
         let additional: [WiFiTrend] = recording.selectedIndex == nil ? [] : [.signal, .noise, .snr].filter { !selected.contains($0) }
         let window = recording.chartWindow
         let range = window.samples
@@ -178,15 +221,15 @@ struct WiFiRecordingView: View {
                     if let time {
                         Text("Замер Wi-Fi · \(time)")
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(palette.secondary)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            chartToggles
+            chartControls
             VStack(alignment: .leading, spacing: 4) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 8)], alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: readoutColumns, alignment: .leading, spacing: 8) {
                     ForEach(readouts, id: \.self) { trend in
                         chartReadout(trend, fields: fields)
                     }
@@ -199,7 +242,7 @@ struct WiFiRecordingView: View {
                     }.joined(separator: " · ")
                     Text(summary)
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -257,12 +300,16 @@ struct WiFiRecordingView: View {
             readout(trend.label, value: fields?.displayTransmitRate, trend: trend)
         case .gatewayRTT:
             let probe = recording.displayedGatewayProbe
-            let time = probe.flatMap {
-                recording.isShowingHistory
-                    ? WiFiInspectionTime.observation($0.time, comparedTo: recording.inspectedAt)
-                    : $0.time.formatted(WiFiTimelineChart.clock)
+            let detail = probe.map { probe in
+                let time = recording.inspectedAt.flatMap { WiFiInspectionTime.observation(probe.time, comparedTo: $0) }
+                    ?? probe.time.formatted(WiFiTimelineChart.clock)
+                return String(localized: "Время пробы · \(time)")
             }
-            readout(trend.label, value: probe?.result.displayLabel, trend: trend, detail: time)
+            let valueFont: Font = switch probe?.result {
+            case .timeout, .unavailable: .subheadline
+            default: .system(size: 19)
+            }
+            readout(trend.label, value: probe?.result.displayLabel, trend: trend, detail: detail, valueFont: valueFont)
         }
     }
 
@@ -315,11 +362,12 @@ struct WiFiRecordingView: View {
                                 trend: WiFiTrend? = nil) -> some View {
         let quality = metric.quality(for: value.map(Double.init))
         return readout(title, value: value.map { "\($0.formatted()) \(metric.unit)" },
-                       trend: trend, quality: quality, qualityLabel: quality.map { metric.label(for: $0) })
+                       trend: trend, qualityLabel: quality.map { metric.label(for: $0) })
     }
 
     private func readout(_ title: String, value: String?, trend: WiFiTrend? = nil,
-                         quality: WiFiQuality? = nil, qualityLabel: String? = nil, detail: String? = nil) -> some View {
+                         qualityLabel: String? = nil,
+                         detail: String? = nil, valueFont: Font = .system(size: 19)) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 if let trend {
@@ -327,25 +375,25 @@ struct WiFiRecordingView: View {
                         path.move(to: CGPoint(x: 0, y: 1))
                         path.addLine(to: CGPoint(x: 12, y: 1))
                     }
-                    .stroke(trend.color, style: trend.stroke)
+                    .stroke(palette.series(trend), style: trend.stroke)
                     .frame(width: 12, height: 2)
                     .accessibilityHidden(true)
                 }
-                Text(title).foregroundStyle(.secondary).font(.caption)
+                Text(title).foregroundStyle(palette.secondary).font(.caption)
             }
             Text(value ?? "—")
-                .font((trend == .gatewayRTT ? Font.subheadline : .title2).weight(.semibold).monospacedDigit())
-                .foregroundStyle(value == nil ? .secondary : quality?.color ?? .primary)
-            if let qualityLabel {
-                Text(qualityLabel)
-                    .font(.caption)
-                    .foregroundStyle(quality?.color ?? .secondary)
-            }
-            if let detail {
-                Text(detail).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(valueFont.weight(.semibold).monospacedDigit())
+                .foregroundStyle(value == nil ? palette.secondary : palette.ink)
+            if let explanation = detail ?? qualityLabel {
+                Text(explanation)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(palette.secondary)
             }
         }
-        .wifiReadoutTile(tint: quality?.color)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
+        .background(palette.tile, in: RoundedRectangle(cornerRadius: 7))
         .accessibilityElement(children: .combine)
     }
 
@@ -522,5 +570,108 @@ struct WiFiRecordingView: View {
             return String(localized: "Канал \(before) → \(after)")
         }
         return nil
+    }
+}
+
+private struct WiFiDashboardButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+    let palette: WiFiDashboardStyle
+    var isSelected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
+        return configuration.label
+            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+            .foregroundStyle(isSelected ? palette.accent : palette.ink)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 29)
+            .background(isSelected || configuration.isPressed ? palette.selection : palette.tile, in: shape)
+            .overlay { shape.strokeBorder(isFocused ? palette.accent : palette.border,
+                                          lineWidth: isFocused ? 2 : 1).allowsHitTesting(false) }
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.56)
+    }
+}
+
+private struct WiFiChartToggleStyle: ToggleStyle {
+    let palette: WiFiDashboardStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+        }
+        .buttonStyle(WiFiDashboardButtonStyle(palette: palette, isSelected: configuration.isOn))
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.checkbox)
+        }
+    }
+}
+
+// SwiftUI's segmented Picker does not apply a disabled state to an individual segment on macOS.
+private struct WiFiRightAxisPicker: NSViewRepresentable {
+    private static let trends: [WiFiTrend?] = [.gatewayRTT, .snr, .transmitRate, nil]
+
+    let selection: WiFiTrend?
+    let canTurnOff: Bool
+    let palette: WiFiDashboardStyle
+    let onSelect: @MainActor (WiFiTrend?) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onSelect: onSelect)
+    }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let labels = ["RTT", "SNR", "PHY", String(localized: "Выкл.")]
+        let control = NSSegmentedControl(labels: labels,
+                                         trackingMode: .selectOne, target: context.coordinator,
+                                         action: #selector(Coordinator.selectSegment(_:)))
+        control.controlSize = .regular
+        control.segmentStyle = .rounded
+        let font = NSFont.systemFont(ofSize: 13)
+        control.font = font
+        for (index, label) in labels.enumerated() {
+            let width = NSAttributedString(string: label, attributes: [.font: font]).size().width
+            control.setWidth(ceil(width) + 18, forSegment: index)
+        }
+        control.setAccessibilityLabel(String(localized: "Правая ось"))
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.onSelect = onSelect
+        let selectionColor = NSColor(palette.selection)
+        if control.selectedSegmentBezelColor != selectionColor {
+            control.selectedSegmentBezelColor = selectionColor
+        }
+        control.userInterfaceLayoutDirection = context.environment.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+        if let off = Self.trends.firstIndex(of: nil) {
+            control.setEnabled(canTurnOff, forSegment: off)
+        }
+        let selected = Self.trends.firstIndex(of: selection) ?? -1
+        if control.selectedSegment != selected {
+            control.selectedSegment = selected
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        nsView.fittingSize
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var onSelect: @MainActor (WiFiTrend?) -> Void
+
+        init(onSelect: @escaping @MainActor (WiFiTrend?) -> Void) {
+            self.onSelect = onSelect
+        }
+
+        @objc func selectSegment(_ control: NSSegmentedControl) {
+            let segment = control.selectedSegment
+            guard trends.indices.contains(segment), control.isEnabled(forSegment: segment) else { return }
+            onSelect(trends[segment])
+        }
     }
 }

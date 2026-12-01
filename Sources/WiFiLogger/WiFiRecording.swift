@@ -57,6 +57,23 @@ final class WiFiRecording: ObservableObject {
         WiFiChartLane.allCases.filter { !$0.trends.allSatisfy { !chartTrends.contains($0) } }
     }
 
+    var chartRightAxisTrend: WiFiTrend? {
+        chartTrends.first(where: WiFiTrend.rightAxisTrends.contains)
+    }
+
+    var canHideChartRightAxis: Bool {
+        !chartTrends.isSubset(of: WiFiTrend.rightAxisTrends)
+    }
+
+    func setChartRightAxisTrend(_ trend: WiFiTrend?) {
+        if let trend {
+            guard WiFiTrend.rightAxisTrends.contains(trend) else { return }
+            setChartTrend(trend, visible: true)
+        } else if let current = chartRightAxisTrend {
+            setChartTrend(current, visible: false)
+        }
+    }
+
     func setChartTrend(_ trend: WiFiTrend, visible: Bool) {
         var selection = chartTrends
         if visible {

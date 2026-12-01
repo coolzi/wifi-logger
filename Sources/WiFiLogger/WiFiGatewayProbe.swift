@@ -11,7 +11,7 @@ struct WiFiGatewayProbe: Equatable, Identifiable, Sendable {
         var displayLabel: String {
             switch self {
             case .reply(let rtt):
-                String(localized: "RTT \(rtt.formatted(.number.precision(.fractionLength(0...2)))) мс")
+                String(localized: "\(rtt.formatted(.number.precision(.fractionLength(0...2)))) мс")
             case .timeout:
                 String(localized: "Шлюз не ответил")
             case .unavailable:
