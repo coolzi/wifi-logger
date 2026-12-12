@@ -62,12 +62,15 @@ import Testing
         let time = Date(timeIntervalSince1970: seconds)
         session.append(WiFiSample(time: time, monotonicTime: seconds, state: .connected,
                                   measurements: WiFiMeasurements()))
-        session.append(WiFiGatewayProbe(result: .timeout, time: time, uptime: seconds))
+    }
+    for seconds in [100.0, 120.0, 130.0.nextDown, 130.0, 130.0, 150.0, 160.0] {
+        session.append(WiFiGatewayProbe(result: .timeout, time: Date(timeIntervalSince1970: seconds),
+                                        uptime: seconds))
     }
     let recording = WiFiRecording(session: session)
     recording.changeChartSpan(.thirtySeconds)
     #expect(recording.timelineUptimes == 130...160)
-    #expect(recording.visibleGatewayProbes.map(\.uptime) == [150, 160])
+    #expect(recording.visibleGatewayProbes.map(\.uptime) == [130, 130, 150, 160])
     #expect(recording.session.outages.count == 0)
 
     recording.moveRadioWindow(to: 1)

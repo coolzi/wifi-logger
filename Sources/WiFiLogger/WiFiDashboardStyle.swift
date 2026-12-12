@@ -3,14 +3,14 @@ import SwiftUI
 struct WiFiDashboardStyle {
     let colorScheme: ColorScheme
 
-    var canvas: Color { color(0xf4f5f7, 0x222428) }
-    var panel: Color { color(0xffffff, 0x292b30) }
+    var canvas: Color { color(0xf1f5f5, 0x151d20) }
+    var panel: Color { color(0xffffff, 0x202b2f) }
     var border: Color { color(0xd8dfe8, 0x424753) }
-    var tile: Color { color(0xf0f3f7, 0x353943) }
+    var tile: Color { color(0xe7eeef, 0x2a373b) }
     var ink: Color { color(0x19212d, 0xf0f2f6) }
     var secondary: Color { color(0x586576, 0xb1b9c5) }
-    var accent: Color { color(0x1d5da8, 0x9cc6ff) }
-    var selection: Color { color(0xe7f0ff, 0x263d61) }
+    var accent: Color { color(0x006b66, 0x71e0ce) }
+    var selection: Color { color(0xe0f3ef, 0x20433f) }
 
     func series(_ trend: WiFiTrend) -> Color {
         switch trend {
@@ -27,5 +27,26 @@ struct WiFiDashboardStyle {
         return Color(red: Double(rgb >> 16) / 255,
                      green: Double((rgb >> 8) & 0xff) / 255,
                      blue: Double(rgb & 0xff) / 255)
+    }
+}
+
+struct WiFiDashboardButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+    let palette: WiFiDashboardStyle
+    var isSelected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
+        return configuration.label
+            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+            .foregroundStyle(isSelected ? palette.accent : palette.ink)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 29)
+            .background(isSelected || configuration.isPressed ? palette.selection : palette.tile, in: shape)
+            .overlay { shape.strokeBorder(isFocused ? palette.accent : palette.border,
+                                          lineWidth: isFocused ? 2 : 1).allowsHitTesting(false) }
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.56)
     }
 }

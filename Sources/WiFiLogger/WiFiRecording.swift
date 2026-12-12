@@ -1,9 +1,14 @@
 import Combine
 import Foundation
 
-enum WiFiLoggerTab: Hashable {
-    case recording
-    case modulation
+enum WiFiLoggerTab: Int, CaseIterable {
+    case overview, recording, modulation
+
+    func adjacent(forward: Bool) -> Self {
+        let tabs = Self.allCases
+        let offset = forward ? 1 : -1
+        return tabs[(rawValue + offset + tabs.count) % tabs.count]
+    }
 }
 
 @MainActor
@@ -12,10 +17,15 @@ final class WiFiRecording: ObservableObject {
         async throws -> WiFiNetworkQuality
 
     private struct Inspection {
+        enum Source: Equatable {
+            case radio
+            case gateway
+            case modulation(index: Int)
+        }
+
         let uptime: TimeInterval
         let date: Date
-        let modulationIndex: Int?
-        var isGateway = false
+        let source: Source
     }
 
     private struct TimelineFocus {
@@ -32,7 +42,7 @@ final class WiFiRecording: ObservableObject {
     @Published private(set) var modulationSnapshots: [WiFiModulationSnapshot] = []
     @Published private(set) var modulationReadingUnavailable = false
     @Published private(set) var networkQualityState: WiFiNetworkQualityState = .idle
-    @Published var tab: WiFiLoggerTab = .recording
+    @Published var tab: WiFiLoggerTab = .overview
     @Published private(set) var captureID: UUID?
     @Published private var preview: WiFiSample?
     @Published private var timelineFocus: TimelineFocus?
@@ -86,51 +96,27 @@ final class WiFiRecording: ObservableObject {
     }
 
     // Radio samples use the session's normalized axis. Other readings carry monotonic timestamps.
-    var chartOrigin: TimeInterval {
-        session.samples.first?.monotonicTime ?? modulationSnapshots.first?.startedUptime
-            ?? session.networkQualityMarkers.first?.uptime ?? session.gatewayProbes.first?.uptime ?? 0
+    private var timeline: WiFiTimelineWindow {
+        WiFiTimelineWindow(session: session, snapshots: modulationSnapshots, span: chartSpan,
+                           pinnedEnd: timelineFocus?.endUptime)
     }
 
-    private var liveUptime: TimeInterval {
-        let radioEnd = chartOrigin + (session.chartTimes.last ?? 0)
-        return max(radioEnd, modulationSnapshots.last?.lastObservationUptime ?? radioEnd,
-                   session.networkQualityMarkers.last?.uptime ?? radioEnd, session.gatewayProbes.last?.uptime ?? radioEnd)
-    }
-
-    var timelineUptimes: ClosedRange<TimeInterval> {
-        let origin = chartOrigin
-        let first = min(origin, modulationSnapshots.first?.startedUptime ?? origin,
-                        session.networkQualityMarkers.first?.uptime ?? origin, session.gatewayProbes.first?.uptime ?? origin)
-        let end = min(liveUptime, max(first, timelineFocus?.endUptime ?? liveUptime))
-        return max(first, end - chartSpan.seconds)...end
-    }
-
-    var timelinePlotUptimes: ClosedRange<TimeInterval> {
-        plotTimes(for: timelineUptimes)
-    }
+    var chartOrigin: TimeInterval { timeline.origin }
+    var timelineUptimes: ClosedRange<TimeInterval> { timeline.observed }
+    var timelinePlotUptimes: ClosedRange<TimeInterval> { timeline.plot }
+    var chartWindow: WiFiChartWindow { timeline.radioWindow(in: session) }
+    var modulationWindow: Range<Int> { timeline.modulationIndices(in: modulationSnapshots) }
 
     var visibleNetworkQualityMarkers: [WiFiNetworkQualityMarker] {
-        let window = timelineUptimes
-        let markers = session.networkQualityMarkers
-        let first = markers.partitionIndex { $0.uptime >= window.lowerBound }
-        let end = markers.partitionIndex { $0.uptime > window.upperBound }
-        return Array(markers[first..<end])
+        Array(timeline.markers(in: session))
     }
 
     var visibleGatewayProbes: [WiFiGatewayProbe] {
-        Array(session.gatewayProbes[gatewayWindow])
-    }
-
-    private var gatewayWindow: Range<Int> {
-        let window = timelineUptimes
-        let probes = session.gatewayProbes
-        let first = probes.partitionIndex { $0.uptime >= window.lowerBound }
-        let end = probes.partitionIndex { $0.uptime > window.upperBound }
-        return first..<end
+        Array(timeline.probes(in: session))
     }
 
     var displayedGatewayProbe: WiFiGatewayProbe? {
-        let probes = session.gatewayProbes[gatewayWindow]
+        let probes = timeline.probes(in: session)
         let inspection = timelineFocus?.inspection
         let radioIndex = inspection == nil ? chartWindow.samples.last : selectedIndex
         let latestRadio = radioIndex.map { chartOrigin + session.chartTimes[$0] }
@@ -140,7 +126,7 @@ final class WiFiRecording: ObservableObject {
         guard end > probes.startIndex else { return nil }
         let probe = probes[end - 1]
         guard cursor - probe.uptime <= 1.5 else { return nil }
-        if inspection?.isGateway != true, let index = radioIndex {
+        if inspection?.source != .gateway, let index = radioIndex {
             let segment = session.segmentIDs[index]
             let start = session.segmentIDs.partitionIndex { $0 >= segment }
             guard probe.uptime >= session.samples[start].monotonicTime else { return nil }
@@ -148,35 +134,11 @@ final class WiFiRecording: ObservableObject {
         return probe
     }
 
-    var chartWindow: WiFiChartWindow {
-        let observed = timelineUptimes
-        let origin = chartOrigin
-        // Allow one floating-point step when translating normalized radio times.
-        let first = session.chartTimes.partitionIndex { origin + $0 >= observed.lowerBound.nextDown }
-        let end = session.chartTimes.partitionIndex { origin + $0 > observed.upperBound.nextUp }
-        let domain = plotTimes(for: observed)
-        var startTime = domain.lowerBound - origin
-        var endTime = domain.upperBound - origin
-        if first < end {
-            // Preserve boundary points if translating the domain rounds by a ULP.
-            startTime = min(startTime, session.chartTimes[first])
-            endTime = max(endTime, session.chartTimes[end - 1])
-        }
-        return WiFiChartWindow(samples: first..<end, times: startTime...endTime)
-    }
-
-    var modulationWindow: Range<Int> {
-        let observed = timelineUptimes
-        let first = modulationSnapshots.partitionIndex { $0.lastObservationUptime >= observed.lowerBound }
-        let end = modulationSnapshots.partitionIndex { $0.finishedUptime > observed.upperBound }
-        return first..<end
-    }
-
     var selectedIndex: Int? {
         guard let inspection = timelineFocus?.inspection else { return nil }
         let time = inspection.uptime - chartOrigin
         guard let index = session.sampleIndex(nearest: time, in: chartWindow.samples) else { return nil }
-        if inspection.isGateway, abs(session.chartTimes[index] - time) > 0.5 { return nil }
+        if inspection.source == .gateway, abs(session.chartTimes[index] - time) > 0.5 { return nil }
         return index
     }
 
@@ -189,7 +151,7 @@ final class WiFiRecording: ObservableObject {
     var selectedModulationIndex: Int? {
         guard let inspection = timelineFocus?.inspection else { return nil }
         let window = modulationWindow
-        if let index = inspection.modulationIndex, window.contains(index) { return index }
+        if case .modulation(let index) = inspection.source, window.contains(index) { return index }
         return modulationSnapshots[window].nearestIndex(to: inspection.uptime, time: \.finishedUptime)
     }
 
@@ -197,7 +159,7 @@ final class WiFiRecording: ObservableObject {
         if let selectedIndex, session.samples.indices.contains(selectedIndex) {
             return session.samples[selectedIndex]
         }
-        if timelineFocus?.inspection?.isGateway == true { return nil }
+        if timelineFocus?.inspection?.source == .gateway { return nil }
         if timelineFocus == nil, session.samples.isEmpty, modulationSnapshots.isEmpty { return preview }
         return chartWindow.samples.last.map { session.samples[$0] }
     }
@@ -246,21 +208,23 @@ final class WiFiRecording: ObservableObject {
         let window = timelineUptimes
         guard window.contains(probe.uptime) else { return }
         timelineFocus = TimelineFocus(endUptime: window.upperBound,
-            inspection: Inspection(uptime: probe.uptime, date: probe.time, modulationIndex: nil, isGateway: true))
+            inspection: Inspection(uptime: probe.uptime, date: probe.time, source: .gateway))
     }
 
     func selectRadioEvent(_ index: Int) {
         guard session.samples.indices.contains(index) else { return }
-        let uptime = chartOrigin + session.chartTimes[index]
-        let window = timelineUptimes
-        let end = window.contains(uptime) ? window.upperBound : min(liveUptime, uptime + chartSpan.seconds / 2)
+        let window = timeline
+        let uptime = window.origin + session.chartTimes[index]
+        let end = window.observed.contains(uptime) ? window.observed.upperBound
+            : min(window.liveEnd, uptime + chartSpan.seconds / 2)
         inspectRadio(at: index, endUptime: end)
     }
 
     func moveRadioWindow(to index: Int) {
         guard session.samples.indices.contains(index) else { return }
-        let uptime = chartOrigin + session.chartTimes[index]
-        if index == session.samples.indices.last, uptime >= liveUptime - chartSpan.seconds {
+        let window = timeline
+        let uptime = window.origin + session.chartTimes[index]
+        if index == session.samples.indices.last, uptime >= window.liveEnd - chartSpan.seconds {
             returnToLatest()
         } else {
             timelineFocus = TimelineFocus(endUptime: uptime, inspection: nil)
@@ -276,17 +240,13 @@ final class WiFiRecording: ObservableObject {
         let window = timelineUptimes
         let end = window.contains(uptime) ? window.upperBound : uptime
         timelineFocus = TimelineFocus(endUptime: end,
-            inspection: Inspection(uptime: uptime, date: date, modulationIndex: index))
+            inspection: Inspection(uptime: uptime, date: date, source: .modulation(index: index)))
     }
 
     private func inspectRadio(at index: Int, endUptime: TimeInterval) {
         let inspection = Inspection(uptime: chartOrigin + session.chartTimes[index],
-                                    date: session.samples[index].time, modulationIndex: nil)
+                                    date: session.samples[index].time, source: .radio)
         timelineFocus = TimelineFocus(endUptime: endUptime, inspection: inspection)
-    }
-
-    private func plotTimes(for observed: ClosedRange<TimeInterval>) -> ClosedRange<TimeInterval> {
-        observed.lowerBound...max(observed.upperBound, observed.lowerBound + 5)
     }
 
     func restart() {

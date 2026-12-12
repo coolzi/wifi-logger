@@ -99,6 +99,12 @@ for example in ["−55 dBm", "−70 dBm"] {
 
 let englishUI = try catalog("Localizable", language: "en")
 for (key, value) in [
+    ("Сводка", "Overview"),
+    ("Чтобы показать имя сети, приложению нужен доступ к геолокации.",
+     "Wi-Fi Logger needs location access to show the network name."),
+    ("Начните запись, чтобы увидеть, когда пропадает связь и как меняется сигнал.",
+     "Start recording to see when Wi-Fi drops and how the signal changes."),
+    ("Без ответа за период: %lld", "No replies in this period: %lld"),
     ("Начать запись", "Start Recording"),
     ("Сбросить и начать", "Reset and Start"),
     ("Замеры Wi-Fi", "Wi-Fi Measurements"),

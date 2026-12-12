@@ -179,7 +179,7 @@ struct WiFiTimelineChart: View, Equatable {
     let content: Content
     private var palette: WiFiDashboardStyle { WiFiDashboardStyle(colorScheme: colorScheme) }
 
-    static let height: CGFloat = 248
+    static let height: CGFloat = 288
     static let clock = Date.FormatStyle(date: .omitted, time: .standard, locale: WiFiInspectionTime.locale)
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -434,7 +434,11 @@ struct WiFiTimelineChart: View, Equatable {
                 }
                 Spacer()
                 if showTimeout {
-                    Label("Шлюз не ответил", systemImage: "line.vertical")
+                    HStack(spacing: 4) {
+                        Rectangle().fill(Color.red).frame(width: 2, height: 10)
+                            .accessibilityHidden(true)
+                        Text("Без ответа за период: \(timeouts.count)")
+                    }
                 }
                 if let rightLane, let rightTrend {
                     Text(rightLane == .snr ? String(localized: "SNR, дБ") : rightLane.axisTitle)
@@ -444,6 +448,11 @@ struct WiFiTimelineChart: View, Equatable {
             .font(.caption.weight(.medium))
             .foregroundStyle(palette.secondary)
             .frame(minHeight: 16)
+            ForEach(events.filter { session.chartTimes[$0.sampleIndex] == content.selectedTime }) { event in
+                Label(event.kind.title, systemImage: event.kind.icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.ink)
+            }
             // Replace the generated chart labels, which use coordinates from a 0...1 scale.
             VStack {
                 plot.accessibilityRepresentation {

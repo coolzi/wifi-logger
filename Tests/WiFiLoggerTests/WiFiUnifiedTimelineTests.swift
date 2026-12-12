@@ -170,3 +170,48 @@ import Testing
     #expect(WiFiChartSelectionStep.previous.target(in: points, from: 3.5, timeOf: time) == nil)
     #expect(WiFiChartSelectionStep.next.target(in: points, from: 8.5, timeOf: time) == nil)
 }
+
+@Test @MainActor func gatewayOnlyWindowIncludesBothEdgesWithoutUsingPlotPadding() {
+    var session = WiFiSession()
+    for uptime in [10.0, 11, 40, 41] {
+        session.append(WiFiGatewayProbe(result: .timeout, uptime: uptime))
+    }
+    let recording = WiFiRecording(session: session)
+    recording.changeChartSpan(.thirtySeconds)
+    #expect(recording.timelineUptimes == 11...41)
+    #expect(recording.visibleGatewayProbes.map(\.uptime) == [11, 40, 41])
+    #expect(recording.chartWindow == WiFiChartWindow(samples: 0..<0, times: 1...31))
+
+    var shortSession = WiFiSession()
+    shortSession.append(WiFiGatewayProbe(result: .timeout, uptime: 10))
+    let short = WiFiRecording(session: shortSession)
+    #expect(short.timelineUptimes == 10...10)
+    #expect(short.timelinePlotUptimes == 10...15)
+    short.selectGatewayProbe(WiFiGatewayProbe(result: .timeout, uptime: 11))
+    #expect(!short.isShowingHistory)
+}
+
+@Test @MainActor func gatewayAndRadioMatchingIncludeTheirExactAgeLimits() {
+    var session = WiFiSession()
+    for uptime in [100.0, 101.5, 101.75] {
+        session.append(WiFiSample(time: Date(timeIntervalSince1970: uptime), monotonicTime: uptime,
+                                  state: .connected, measurements: WiFiMeasurements(rssi: -60)))
+    }
+    let probe = WiFiGatewayProbe(result: .reply(4), uptime: 100)
+    session.append(probe)
+    let recording = WiFiRecording(session: session)
+    recording.selectRadioSample(1)
+    #expect(recording.displayedGatewayProbe == probe)
+    recording.selectRadioSample(2)
+    #expect(recording.displayedGatewayProbe == nil)
+
+    let boundary = WiFiGatewayProbe(result: .timeout, uptime: 102.25)
+    let outside = WiFiGatewayProbe(result: .timeout, uptime: 102.25.nextUp)
+    session.append(boundary)
+    session.append(outside)
+    let extended = WiFiRecording(session: session)
+    extended.selectGatewayProbe(boundary)
+    #expect(extended.selectedIndex == 2)
+    extended.selectGatewayProbe(outside)
+    #expect(extended.selectedIndex == nil)
+}

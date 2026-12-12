@@ -204,3 +204,7 @@
 "Следующее показание NSS" = "Next NSS Reading";
 "%@ в %@" = "%@ at %@";
 "В выбранный момент нет точки на этом графике" = "This chart has no data point at the selected time";
+"Сводка" = "Overview";
+"Начните запись, чтобы увидеть, когда пропадает связь и как меняется сигнал." = "Start recording to see when Wi-Fi drops and how the signal changes.";
+"Без ответа за период: %lld" = "No replies in this period: %lld";
+"Чтобы показать имя сети, приложению нужен доступ к геолокации." = "Wi-Fi Logger needs location access to show the network name.";

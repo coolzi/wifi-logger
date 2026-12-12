@@ -14,7 +14,7 @@ struct WiFiLoggerApp: App {
                 .frame(minWidth: 680, minHeight: 470)
                 .environment(\.layoutDirection, interfaceDirection)
         }
-        .defaultSize(width: 800, height: 980)
+        .defaultSize(width: 900, height: 740)
         .commands {
             WiFiLoggerFileCommands()
             CommandGroup(replacing: .help) {
@@ -39,13 +39,17 @@ private final class WiFiLoggerAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+private enum WiFiExportKind {
+    case recording, modulation
+}
+
 private struct WiFiLoggerFileActions {
     let canRestart: Bool
     let canSaveRecording: Bool
     let canSaveModulation: Bool
     let canImportAccessPoints: Bool
     let restart: @MainActor () -> Void
-    let save: @MainActor (WiFiLoggerTab) -> Void
+    let save: @MainActor (WiFiExportKind) -> Void
     let importAccessPoints: @MainActor () -> Void
 }
 
@@ -89,7 +93,8 @@ private struct WiFiLoggerFileButtons: View {
 
 struct WiFiLoggerWindow: View {
     @Environment(\.colorScheme) private var colorScheme
-    @FocusState private var focusedTab: WiFiLoggerTab?
+    @Environment(\.layoutDirection) private var layoutDirection
+    @FocusState private var focusedPage: WiFiLoggerTab?
     @StateObject private var recording: WiFiRecording
     @StateObject private var location = WiFiLocationAccess()
     @StateObject private var windowReference = WiFiViewReference()
@@ -114,22 +119,38 @@ struct WiFiLoggerWindow: View {
             canSaveModulation: hasData(for: .modulation), canImportAccessPoints: accessPoints.canImport,
             restart: confirmRestart, save: saveCSV, importAccessPoints: chooseAccessPointCSV
         )
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             connectionHeader
-            timelineNavigation
-            tabBar
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+            HStack(spacing: 3) {
+                pageButton(.overview, title: "Сводка", icon: "wifi")
+                pageButton(.recording, title: "Замеры Wi-Fi", icon: "chart.xyaxis.line")
+                pageButton(.modulation, title: "Снимки модуляции", icon: "waveform")
+            }
+            .padding(3)
+            .background(palette.tile, in: .rect(cornerRadius: 10))
+            .frame(maxWidth: 620)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isTabBar)
+            if tab != .overview {
+                timelineNavigation
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 12)
+            }
+            Divider()
             ScrollView {
                 tabContent
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 18)
+                    .frame(maxWidth: tab == .overview ? 760 : 1160, alignment: .leading)
+                    .padding(20)
+                    .frame(maxWidth: .infinity)
             }
             .id(tab)
+            .background(palette.canvas)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 14)
-        .frame(maxWidth: 1160)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { palette.canvas }
+        .background(palette.panel)
         .background(WiFiViewAnchor(reference: windowReference).allowsHitTesting(false))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -158,61 +179,45 @@ struct WiFiLoggerWindow: View {
         }
     }
 
-    private var tabBar: some View {
-        HStack(spacing: 18) {
-            tabButton(.recording, title: "Замеры Wi-Fi")
-            tabButton(.modulation, title: "Снимки модуляции")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .bottom) {
-            Rectangle().fill(palette.border).frame(height: 1)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)
+    private func selectPage(_ page: WiFiLoggerTab) {
+        if tab != page { recording.tab = page }
+        focusedPage = page
     }
 
-    private func tabButton(_ page: WiFiLoggerTab, title: LocalizedStringKey) -> some View {
-        let isSelected = tab == page
+    private func pageButton(_ page: WiFiLoggerTab, title: LocalizedStringKey, icon: String) -> some View {
+        let selected = page == tab
         return Button {
-            selectTab(page)
+            selectPage(page)
         } label: {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? palette.ink : palette.secondary)
-                .padding(.vertical, 6)
+            Label(title, systemImage: icon)
+                .font(.body.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? palette.accent : palette.ink)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .background(selected ? palette.panel : Color.clear, in: .rect(cornerRadius: 7))
                 .contentShape(Rectangle())
-                .overlay(alignment: .bottom) {
-                    if isSelected {
-                        Rectangle().fill(palette.accent).frame(height: 2)
-                            .accessibilityHidden(true)
-                    }
-                }
         }
         .buttonStyle(.plain)
         .focusable(interactions: .edit)
-        .focused($focusedTab, equals: page)
-        .onKeyPress(keys: [.leftArrow, .rightArrow], phases: .down) { _ in
-            selectTab(page == .recording ? .modulation : .recording)
+        .focused($focusedPage, equals: page)
+        .onKeyPress(keys: [.leftArrow, .rightArrow], phases: .down) { key in
+            let forward = (key.key == .rightArrow) == (layoutDirection == .leftToRight)
+            selectPage(page.adjacent(forward: forward))
             return .handled
         }
         .onKeyPress(keys: [.space, .return], phases: .down) { _ in
-            selectTab(page)
+            selectPage(page)
             return .handled
         }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func selectTab(_ page: WiFiLoggerTab) {
-        if page != tab { recording.tab = page }
-        focusedTab = page
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder private var tabContent: some View {
         switch tab {
-        case .recording:
+        case .overview, .recording:
             WiFiRecordingView(recording: recording, accessPointDirectory: accessPoints.directory,
-                              locationStatus: location.status, requestLocation: location.request)
+                              locationStatus: location.status, requestLocation: location.request) {
+                selectPage(.recording)
+            }
         case .modulation:
             let sessionID = session.id
             WiFiModulationView(snapshots: recording.modulationSnapshots,
@@ -301,23 +306,23 @@ struct WiFiLoggerWindow: View {
         }
     }
 
-    private func hasData(for tab: WiFiLoggerTab) -> Bool {
-        switch tab {
+    private func hasData(for kind: WiFiExportKind) -> Bool {
+        switch kind {
         case .recording: !session.samples.isEmpty
         case .modulation: !recording.modulationSnapshots.isEmpty
         }
     }
 
-    private func saveCSV(for tab: WiFiLoggerTab) {
-        guard hasData(for: tab), let window = sheetOwner else { return }
+    private func saveCSV(for kind: WiFiExportKind) {
+        guard hasData(for: kind), let window = sheetOwner else { return }
         let sessionID = session.id
 
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
-        panel.nameFieldStringValue = tab == .recording ? "WiFi-Logger.csv" : "WiFi-Logger-modulation.csv"
+        panel.nameFieldStringValue = kind == .recording ? "WiFi-Logger.csv" : "WiFi-Logger-modulation.csv"
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let destination = panel.url, recording.session.id == sessionID else { return }
-            switch tab {
+            switch kind {
             case .recording:
                 let session = recording.snapshotForExport()
                 panel.orderOut(nil)
@@ -459,12 +464,13 @@ struct WiFiLoggerWindow: View {
                 .fixedSize()
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(palette.tile, in: .capsule)
             }
             Button(action: recording.toggle) {
                 Label(recordButtonTitle, systemImage: recording.isRecording ? "pause.fill" : "record.circle")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(Color(red: 0, green: 0.41, blue: 0.39))
             .keyboardShortcut("r", modifiers: .command)
         }
     }
@@ -477,21 +483,16 @@ struct WiFiLoggerWindow: View {
 
 extension View {
     func wifiPanel() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10)
-        return padding(12)
+        padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: shape)
-            .overlay {
-                shape.strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
+            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 12))
     }
 
     func wifiReadoutTile(tint: Color?) -> some View {
         frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(tint?.opacity(0.05) ?? Color.primary.opacity(0.04), in: .rect(cornerRadius: 7))
+            .overlay(alignment: .leading) { Rectangle().fill(tint ?? Color.secondary.opacity(0.35)).frame(width: 2) }
     }
 }
 

@@ -204,3 +204,7 @@
 "Следующее показание NSS" = "Próxima leitura de NSS";
 "%@ в %@" = "%@ às %@";
 "В выбранный момент нет точки на этом графике" = "Não há um ponto neste gráfico no horário selecionado";
+"Сводка" = "Resumo";
+"Начните запись, чтобы увидеть, когда пропадает связь и как меняется сигнал." = "Inicie a gravação para ver quando o Wi-Fi cai e como o sinal varia.";
+"Без ответа за период: %lld" = "Sem resposta no período: %lld";
+"Чтобы показать имя сети, приложению нужен доступ к геолокации." = "O aplicativo precisa de acesso à localização para mostrar o nome da rede.";

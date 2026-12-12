@@ -33,7 +33,7 @@ struct WiFiModulationView: View {
     var body: some View {
         if let lastIndex = snapshots.indices.last {
             let index = selectedIndex.flatMap { visible.contains($0) ? $0 : nil } ?? visible.last
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 if let index {
                     snapshotCard(snapshots[index])
                         .wifiPanel()
@@ -44,7 +44,7 @@ struct WiFiModulationView: View {
             }
         } else {
             ContentUnavailableView {
-                Label("Нет снимков модуляции", systemImage: "waveform.path")
+                Label("Нет снимков модуляции", systemImage: "waveform.path.ecg.rectangle")
             } description: {
                 Text(emptyDescription)
             }
@@ -61,7 +61,7 @@ struct WiFiModulationView: View {
         }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Text("История снимков").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("История снимков").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if requestBand != nil {
                     Label {
@@ -148,7 +148,7 @@ struct WiFiModulationView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Снимок").font(.headline)
+                Text("Снимок").font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if let responseTime {
@@ -190,7 +190,9 @@ struct WiFiModulationView: View {
                         .accessibilityHidden(true)
                     }
                     .zIndex(1)
-                metric(Lane.rate.title, snapshot.transmitRateMbps.map { $0.formatted(Self.rateFormat) })
+                metric(String(localized: "Скорость передачи"),
+                       snapshot.transmitRateMbps.map { $0.formatted(Self.rateFormat) },
+                       detail: String(localized: "Мбит/с"))
                 metric("NSS (macOS)", snapshot.spatialStreams.map { String($0.count) }, detail: nssTime)
                     .help("Время отдельного ответа macOS. Если BSSID недоступен, совпадение точки доступа проверить нельзя.")
             }
