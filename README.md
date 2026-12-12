@@ -4,13 +4,13 @@
 
 Diagnose intermittent Wi-Fi on a Mac. Wi-Fi Logger records signal strength (RSSI), noise, access-point changes, and round-trip time (RTT) to your Wi-Fi gateway on one timeline.
 
-**[Download 1.0.17 Preview (DMG)](https://github.com/coolzi/wifi-logger/releases/download/v1.0.17/WiFi-Logger-1.0.17-macOS-arm64.dmg)** · Apple Silicon · macOS 14+ · [Release notes](https://github.com/coolzi/wifi-logger/releases/tag/v1.0.17)
+**[Download 1.0.18 Preview (DMG)](https://github.com/coolzi/wifi-logger/releases/download/v1.0.18/WiFi-Logger-1.0.18-macOS-arm64.dmg)** · Apple Silicon · macOS 14+ · [Release notes](https://github.com/coolzi/wifi-logger/releases/tag/v1.0.18)
 
 Open the DMG and drag Wi-Fi Logger to Applications. Open the app and click **Start Recording**. The preview uses ad hoc signing without Apple notarization. Gatekeeper may block it from opening.
 
 ![Wi-Fi Logger showing a drop in signal strength, an access-point change, and a spike in gateway RTT](docs/images/wifi-logger-demo.png)
 
-If a call freezes, select that moment to see whether your Mac changed access points or gateway RTT spiked. The screenshot uses synthetic measurements.
+Start in **Overview** to see the latest signal reading and outages during the recording. Select an event to open **Wi-Fi Measurements** at that moment. The screenshot shows the previous layout with synthetic measurements.
 
 - The chart marks disconnections, reconnections, and changes of channel or access point.
 - The **Wi-Fi Measurements** tab samples the connection approximately every 250 ms.
